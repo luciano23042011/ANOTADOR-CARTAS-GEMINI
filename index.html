@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="es-AR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <title>Anotador de Cartas AR</title>
+  <link rel="manifest" href="./manifest.json">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #475569;
+      --accent-a: #38bdf8;
+      --accent-b: #f43f5e;
+      --gold: #fbbf24;
+      --green: #22c55e;
+      --danger: #ef4444;
+      --table-bg: #13221a;
+      --table-border: #2a4536;
+      --stick-light: #fde6b8;
+      --stick-mid: #d99b43;
+      --stick-dark: #7c4716;
+      --stick-shadow: rgba(0, 0, 0, 0.65);
+      --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #cbd5e1;
+      --table-bg: #e8dcc6;
+      --table-border: #cbb793;
+      --stick-light: #e0b26d;
+      --stick-mid: #a86c28;
+      --stick-dark: #5c320d;
+      --stick-shadow: rgba(45, 25, 5, 0.45);
+      --shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.25s, color 0.25s;
+    }
+
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .app-header h1 { font-size: 1.15rem; font-weight: 700; }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 1.2rem;
+    }
+    .icon-btn:active { background: var(--surface-2); }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
+    .hidden { display: none !important; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* INICIO */
+    .home-grid { display: grid; gap: 16px; margin-bottom: 24px; }
+
+    .game-card {
+      width: 100%;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 24px 20px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.15s, border-color 0.2s;
+    }
+    .game-card:active { transform: scale(0.98); }
+    .truco-card { border-color: rgba(56, 189, 248, 0.55); }
+    .chinchon-card { border-color: rgba(244, 63, 94, 0.55); }
+    .card-emoji { font-size: 2.5rem; width: 56px; text-align: center; }
+    .card-text h2 { font-size: 1.35rem; margin-bottom: 4px; }
+    .card-text p { color: var(--text-muted); font-size: 0.92rem; }
+
+    .home-menu { display: grid; gap: 10px; }
+    .menu-btn {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 16px;
+      border-radius: 14px;
+      font-size: 1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .menu-btn:active { background: var(--surface-2); }
+
+    /* BARRAS Y BOTONES */
+    .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tool-btn {
+      flex: 1;
+      min-width: 90px;
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .tool-btn.primary { background: var(--accent-a); color: #0f172a; border-color: var(--accent-a); }
+    .tool-btn.danger { color: var(--danger); border-color: rgba(239, 68, 68, 0.45); }
+
+    .btn-primary, .btn-secondary, .btn-danger {
+      padding: 14px 18px;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-primary { background: var(--accent-a); color: #0f172a; }
+    .btn-secondary { background: var(--surface-2); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .small { padding: 10px 14px; font-size: 0.9rem; }
+    .full { width: 100%; }
+
+    /* TRUCO Y PALITOS 3D */
+    .truco-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      padding: 0 4px;
+    }
+
+    .winner-banner {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      text-align: center;
+      font-weight: 700;
+      margin-bottom: 12px;
+      animation: popIn 0.3s ease;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .truco-board {
+      display: grid;
+      grid-template-columns: 1fr 2px 1fr;
+      background: var(--table-bg);
+      border: 2px solid var(--table-border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.35), var(--shadow);
+    }
+    .truco-divider { background: var(--table-border); }
+    .truco-col { display: flex; flex-direction: column; padding: 12px 8px; }
+
+    .team-header { display: flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
+    .team-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-align: center;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .team-score { font-size: 2.2rem; font-weight: 800; line-height: 1.1; }
+    .team-a .team-score { color: var(--accent-a); }
+    .team-b .team-score { color: var(--accent-b); }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .progress-fill { height: 100%; width: 0%; transition: width 0.25s ease; }
+    .team-a-fill { background: var(--accent-a); }
+    .team-b-fill { background: var(--accent-b); }
+
+    .palitos-table {
+      flex: 1;
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 0 16px;
+      perspective: 600px;
+    }
+
+    .buenas-divider {
+      width: 82%;
+      border-top: 2px dashed rgba(251, 191, 36, 0.55);
+      position: relative;
+      margin: 4px 0;
+    }
+    .buenas-divider span {
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--table-bg);
+      color: var(--gold);
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 0 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .palito-group {
+      position: relative;
+      width: 66px;
+      height: 66px;
+      transform-style: preserve-3d;
+    }
+
+    .stick {
+      position: absolute;
+      border-radius: 99px;
+      background: linear-gradient(
+        to bottom,
+        var(--stick-light) 0%,
+        var(--stick-mid) 42%,
+        var(--stick-dark) 100%
+      );
+      box-shadow:
+        inset 0 2px 2px rgba(255, 255, 255, 0.45),
+        inset 0 -2px 2px rgba(0, 0, 0, 0.35),
+        2px 4px 5px var(--stick-shadow);
+      animation: stickDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transform-origin: center;
+    }
+
+    .stick.vertical {
+      background: linear-gradient(
+        to right,
+        var(--stick-light) 0%,
+        var(--stick-mid) 42%,
+        var(--stick-dark) 100%
+      );
+      box-shadow:
+        inset 2px 0 2px rgba(255, 255, 255, 0.45),
+        inset -2px 0 2px rgba(0, 0, 0, 0.35),
+        3px 4px 5px var(--stick-shadow);
+    }
+
+    .stick.s1 { top: 4px; left: 4px; width: 58px; height: 9px; }
+    .stick.s2 { top: 4px; right: 4px; width: 9px; height: 58px; }
+    .stick.s3 { bottom: 4px; left: 4px; width: 58px; height: 9px; }
+    .stick.s4 { top: 4px; left: 4px; width: 9px; height: 58px; }
+    .stick.s5 {
+      top: 29px;
+      left: -3px;
+      width: 72px;
+      height: 9px;
+      transform: rotate(-45deg);
+      z-index: 3;
+      box-shadow:
+        inset 0 2px 2px rgba(255, 255, 255, 0.55),
+        inset 0 -2px 2px rgba(0, 0, 0, 0.4),
+        0 5px 8px rgba(0, 0, 0, 0.65);
+      animation: stickDropDiag 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes stickDrop {
+      from { opacity: 0; transform: translateZ(30px) scale(1.18); }
+      to { opacity: 1; transform: translateZ(0) scale(1); }
+    }
+    @keyframes stickDropDiag {
+      from { opacity: 0; transform: rotate(-45deg) scale(1.25); }
+      to { opacity: 1; transform: rotate(-45deg) scale(1); }
+    }
+
+    .truco-controls { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: auto; }
+    .btn-point {
+      height: 56px;
+      border-radius: 14px;
+      border: none;
+      font-size: 1.35rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: #0f172a;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+    .btn-point:active { transform: scale(0.95); }
+    .btn-point.minus { background: var(--surface-2); color: var(--text); font-size: 1.15rem; }
+    .team-a-btn { background: var(--accent-a); }
+    .team-b-btn { background: var(--accent-b); color: #fff; }
+
+    .truco-quick-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* FORMULARIOS Y LISTAS */
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 0.9rem; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .input-with-btn, .input-with-select { display: flex; gap: 8px; }
+    .player-picker { width: 130px; flex-shrink: 0; }
+    .toggle-inline { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--text-muted); cursor: pointer; }
+    .chips-container { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .simple-list { list-style: none; display: grid; gap: 8px; margin: 14px 0; }
+    .simple-list li {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .item-actions { display: flex; gap: 6px; }
+    .mini-btn {
+      border: none;
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .mini-btn.del { color: var(--danger); }
+
+    /* CHINCHÓN */
+    .ch-meta { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; }
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
+    .score-table { width: 100%; border-collapse: collapse; }
+    .score-table th, .score-table td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    .score-table tr:last-child td { border-bottom: none; }
+    .score-table th { background: var(--surface-2); font-size: 0.85rem; color: var(--text-muted); }
+    .score-table td.num { font-weight: 800; font-size: 1.15rem; }
+    .eliminated { opacity: 0.55; text-decoration: line-through; }
+
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 99px; text-transform: uppercase; }
+    .badge.ok { background: rgba(34, 197, 94, 0.2); color: var(--green); }
+    .badge.out { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+
+    .rounds-history-box h4 { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 8px; }
+    .rounds-list { display: grid; gap: 8px; }
+    .round-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+    }
+
+    .round-input-row { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .ch-btn-flag {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ch-btn-flag.active { background: var(--gold); color: #0f172a; border-color: var(--gold); }
+
+    /* HISTORIAL Y CONFIG */
+    .filter-btn {
+      padding: 8px 14px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn.active { background: var(--accent-a); color: #0f172a; border-color: var(--accent-a); }
+
+    .history-list { display: grid; gap: 12px; }
+    .history-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .history-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .history-game-tag { font-size: 0.75rem; font-weight: 800; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; }
+    .tag-truco { background: rgba(56, 189, 248, 0.2); color: var(--accent-a); }
+    .tag-chinchon { background: rgba(244, 63, 94, 0.2); color: var(--accent-b); }
+
+    .settings-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    .settings-card h3 { margin-bottom: 8px; }
+    .hint { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 12px; }
+    .spacer { height: 10px; }
+    .danger-zone { border-color: rgba(239, 68, 68, 0.45); }
+
+    /* MODALES Y TOAST */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-content {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-content h3 { margin-bottom: 14px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid var(--accent-a);
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      z-index: 100;
+      box-shadow: var(--shadow);
+    }
+
+    @media (min-width: 600px) {
+      .home-grid { grid-template-columns: 1fr 1fr; }
+      .palito-group { width: 76px; height: 76px; }
+      .stick.s1, .stick.s3 { width: 68px; }
+      .stick.s2, .stick.s4 { height: 68px; }
+      .stick.s5 { width: 84px; top: 34px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <button id="btn-back" class="icon-btn hidden" aria-label="Volver">⬅️</button>
+    <h1 id="header-title">Anotador AR</h1>
+    <div class="header-actions">
+      <button id="btn-theme" class="icon-btn" aria-label="Cambiar tema" title="Modo Claro / Oscuro">
+        <span id="theme-icon">☀️</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="app-main">
+    <!-- INICIO -->
+    <section id="view-home" class="view active">
+      <div class="home-grid">
+        <button class="game-card truco-card" data-nav="view-truco">
+          <div class="card-emoji">🪵</div>
+          <div class="card-text">
+            <h2>Truco Argentino</h2>
+            <p>Contador visual con palitos 3D, a 15 o 30 puntos</p>
+          </div>
+        </button>
+
+        <button class="game-card chinchon-card" data-nav="view-chinchon">
+          <div class="card-emoji">🃏</div>
+          <div class="card-text">
+            <h2>Chinchón Argentino</h2>
+            <p>Tabla de rondas, eliminaciones y reglas configurables</p>
+          </div>
+        </button>
+      </div>
+
+      <nav class="home-menu">
+        <button class="menu-btn" data-nav="view-players"><span>👥</span> Jugadores guardados</button>
+        <button class="menu-btn" data-nav="view-history"><span>📜</span> Historial de partidas</button>
+        <button class="menu-btn" data-nav="view-settings"><span>⚙️</span> Configuración y Backup</button>
+      </nav>
+    </section>
+
+    <!-- TRUCO -->
+    <section id="view-truco" class="view">
+      <div class="toolbar">
+        <button id="truco-btn-undo" class="tool-btn">↩️ Deshacer</button>
+        <button id="truco-btn-config" class="tool-btn">⚙️ Reglas</button>
+        <button id="truco-btn-reset" class="tool-btn danger">🔄 Reiniciar</button>
+      </div>
+
+      <div id="truco-winner-banner" class="winner-banner hidden"></div>
+
+      <div class="truco-meta">
+        <span>Objetivo: <strong id="truco-target-display">30</strong> puntos</span>
+        <span id="truco-buenas-status">Malas</span>
+      </div>
+
+      <div class="truco-board">
+        <div class="truco-col">
+          <div class="team-header team-a">
+            <span id="truco-name-0" class="team-name">Nosotros</span>
+            <span id="truco-score-0" class="team-score">0</span>
+          </div>
+          <div class="progress-bar"><div id="truco-prog-0" class="progress-fill team-a-fill"></div></div>
+          <div class="palitos-table" id="truco-palitos-0"></div>
+          <div class="truco-controls">
+            <button class="btn-point minus" data-team="0" data-delta="-1">−1</button>
+            <button class="btn-point plus team-a-btn" data-team="0" data-delta="1">+1</button>
+          </div>
+        </div>
+
+        <div class="truco-divider"></div>
+
+        <div class="truco-col">
+          <div class="team-header team-b">
+            <span id="truco-name-1" class="team-name">Ellos</span>
+            <span id="truco-score-1" class="team-score">0</span>
+          </div>
+          <div class="progress-bar"><div id="truco-prog-1" class="progress-fill team-b-fill"></div></div>
+          <div class="palitos-table" id="truco-palitos-1"></div>
+          <div class="truco-controls">
+            <button class="btn-point minus" data-team="1" data-delta="-1">−1</button>
+            <button class="btn-point plus team-b-btn" data-team="1" data-delta="1">+1</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="truco-quick-footer">
+        <label class="toggle-inline">
+          <input type="checkbox" id="truco-confirm-toggle"> Confirmar antes de sumar
+        </label>
+        <button id="truco-btn-finish" class="btn-secondary small hidden">Guardar en historial</button>
+      </div>
+    </section>
+
+    <!-- MODAL CONFIG TRUCO -->
+    <div id="modal-truco-config" class="modal hidden">
+      <div class="modal-content">
+        <h3>Configuración de Truco</h3>
+        <div class="form-group">
+          <label>Límite de puntos</label>
+          <select id="truco-cfg-limit">
+            <option value="15">15 puntos</option>
+            <option value="30" selected>30 puntos (15 malas + 15 buenas)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Modalidad</label>
+          <select id="truco-cfg-mode">
+            <option value="classic">Clásico (Nosotros / Ellos)</option>
+            <option value="custom">Personalizado (Nombres / Parejas)</option>
+          </select>
+        </div>
+        <div id="truco-custom-names" class="hidden">
+          <div class="form-group">
+            <label>Equipo / Jugador 1</label>
+            <div class="input-with-select">
+              <input type="text" id="truco-cfg-name0" placeholder="Nosotros">
+              <select id="truco-pick-0" class="player-picker"><option value="">+ Guardado</option></select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Equipo / Jugador 2</label>
+            <div class="input-with-select">
+              <input type="text" id="truco-cfg-name1" placeholder="Ellos">
+              <select id="truco-pick-1" class="player-picker"><option value="">+ Guardado</option></select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="truco-cfg-cancel" class="btn-secondary">Cancelar</button>
+          <button id="truco-cfg-save" class="btn-primary">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHINCHÓN -->
+    <section id="view-chinchon" class="view">
+      <div id="chinchon-setup" class="subview">
+        <h3>Nueva partida de Chinchón</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Límite eliminación</label>
+            <input type="number" id="ch-cfg-limit" value="100" min="10" step="5">
+          </div>
+          <div class="form-group">
+            <label>Puntos por Chinchón</label>
+            <input type="number" id="ch-cfg-bonus" value="-10">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="toggle-inline">
+            <input type="checkbox" id="ch-cfg-reentry"> Permitir reenganche al perder (opcional)
+          </label>
+        </div>
+        <div class="form-group">
+          <label>Agregar jugadores a la partida</label>
+          <div class="input-with-btn">
+            <input type="text" id="ch-add-name" placeholder="Nombre del jugador">
+            <button id="ch-btn-add-player" class="btn-primary small">Agregar</button>
+          </div>
+          <div id="ch-saved-chips" class="chips-container"></div>
+        </div>
+        <ul id="ch-setup-list" class="simple-list"></ul>
+        <button id="ch-btn-start" class="btn-primary full">Comenzar partida</button>
+      </div>
+
+      <div id="chinchon-game" class="subview hidden">
+        <div class="toolbar">
+          <button id="ch-btn-undo" class="tool-btn">↩️ Deshacer ronda</button>
+          <button id="ch-btn-new-round" class="tool-btn primary">➕ Nueva ronda</button>
+          <button id="ch-btn-reset" class="tool-btn danger">🔄 Salir / Reiniciar</button>
+        </div>
+        <div id="ch-winner-banner" class="winner-banner hidden"></div>
+        <div class="ch-meta">
+          <span>Límite: <strong id="ch-active-limit">100</strong></span>
+          <span>Chinchón: <strong id="ch-active-bonus">-10</strong> pts</span>
+          <span>Rondas: <strong id="ch-round-count">0</strong></span>
+        </div>
+        <div class="table-wrap">
+          <table class="score-table">
+            <thead>
+              <tr><th>Jugador</th><th>Estado</th><th>Total</th></tr>
+            </thead>
+            <tbody id="ch-tbody"></tbody>
+          </table>
+        </div>
+        <div class="rounds-history-box">
+          <h4>Historial de rondas (tocá una ronda para corregir)</h4>
+          <div id="ch-rounds-list" class="rounds-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODAL RONDA CHINCHÓN -->
+    <div id="modal-ch-round" class="modal hidden">
+      <div class="modal-content">
+        <h3 id="modal-ch-title">Cargar Ronda</h3>
+        <div id="ch-round-inputs"></div>
+        <div class="modal-actions">
+          <button id="ch-round-cancel" class="btn-secondary">Cancelar</button>
+          <button id="ch-round-save" class="btn-primary">Guardar Ronda</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- JUGADORES -->
+    <section id="view-players" class="view">
+      <h3>Jugadores guardados</h3>
+      <p class="hint">Disponibles automáticamente en Truco y Chinchón.</p>
+      <div class="input-with-btn">
+        <input type="text" id="global-player-input" placeholder="Nuevo jugador...">
+        <button id="global-player-add" class="btn-primary small">Guardar</button>
+      </div>
+      <ul id="global-players-list" class="simple-list"></ul>
+    </section>
+
+    <!-- HISTORIAL -->
+    <section id="view-history" class="view">
+      <div class="toolbar">
+        <button class="filter-btn active" data-filter="all">Todos</button>
+        <button class="filter-btn" data-filter="truco">Truco</button>
+        <button class="filter-btn" data-filter="chinchon">Chinchón</button>
+      </div>
+      <div id="history-list" class="history-list"></div>
+    </section>
+
+    <!-- CONFIGURACIÓN Y BACKUP -->
+    <section id="view-settings" class="view">
+      <div class="settings-card">
+        <h3>Apariencia</h3>
+        <button id="settings-toggle-theme" class="btn-secondary full">Alternar Modo Claro / Oscuro</button>
+      </div>
+      <div class="settings-card">
+        <h3>Copias de seguridad (JSON local)</h3>
+        <p class="hint">Exportá todos tus jugadores, configuraciones, partidas activas e historial a un archivo JSON.</p>
+        <button id="btn-export-data" class="btn-primary full">⬇️ Exportar copia de seguridad</button>
+        <div class="spacer"></div>
+        <label class="btn-secondary full" style="cursor:pointer;">
+          ⬆️ Importar copia de seguridad
+          <input type="file" id="input-import-data" accept=".json,application/json" hidden>
+        </label>
+      </div>
+      <div class="settings-card danger-zone">
+        <h3>Zona de datos</h3>
+        <button id="btn-wipe-all" class="btn-danger full">🗑️ Borrar todos los datos locales</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'anotador_cartas_ar_v1';
+
+      const defaultState = {
+        theme: 'dark',
+        players: [],
+        history: [],
+        truco: {
+          config: { limit: 30, mode: 'classic', names: ['Nosotros', 'Ellos'], confirmAdd: false },
+          scores: [0, 0],
+          undoStack: [],
+          savedMatchId: null
+        },
+        chinchon: {
+          config: { limit: 100, bonus: -10, reentry: false },
+          active: false,
+          players: [],
+          rounds: [],
+          editingRoundIdx: null
+        }
+      };
+
+      let state = loadState();
+      let currentHistoryFilter = 'all';
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return clone(defaultState);
+          const parsed = JSON.parse(raw);
+          return {
+            ...clone(defaultState),
+            ...parsed,
+            truco: { ...clone(defaultState.truco), ...(parsed.truco || {}) },
+            chinchon: { ...clone(defaultState.chinchon), ...(parsed.chinchon || {}) }
+          };
+        } catch {
+          return clone(defaultState);
+        }
+      }
+
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+        document.getElementById('theme-icon').textContent = state.theme === 'dark' ? '☀️' : '🌙';
+      }
+      function toggleTheme() {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        saveState();
+      }
+
+      const viewTitles = {
+        'view-home': 'Anotador AR',
+        'view-truco': 'Truco Argentino',
+        'view-chinchon': 'Chinchón Argentino',
+        'view-players': 'Jugadores guardados',
+        'view-history': 'Historial',
+        'view-settings': 'Configuración'
+      };
+
+      function navigate(viewId) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+        document.getElementById('header-title').textContent = viewTitles[viewId] || 'Anotador AR';
+        document.getElementById('btn-back').classList.toggle('hidden', viewId === 'view-home');
+
+        if (viewId === 'view-truco') renderTruco();
+        if (viewId === 'view-chinchon') renderChinchon();
+        if (viewId === 'view-players') renderGlobalPlayers();
+        if (viewId === 'view-history') renderHistory();
+      }
+
+      // ===== TRUCO =====
+      function renderPalitos(container, score, limit) {
+        container.innerHTML = '';
+
+        const addGroups = (count) => {
+          const fullGroups = Math.floor(count / 5);
+          const rem = count % 5;
+          const totalGroups = fullGroups + (rem > 0 ? 1 : 0);
+
+          for (let g = 0; g < totalGroups; g++) {
+            const sticksInGroup = g < fullGroups ? 5 : rem;
+            const groupEl = document.createElement('div');
+            groupEl.className = 'palito-group';
+            for (let s = 1; s <= sticksInGroup; s++) {
+              const stick = document.createElement('div');
+              stick.className = `stick s${s} ${(s === 2 || s === 4) ? 'vertical' : ''}`;
+              groupEl.appendChild(stick);
+            }
+            container.appendChild(groupEl);
+          }
+        };
+
+        if (limit === 30) {
+          addGroups(Math.min(score, 15));
+          if (score >= 15) {
+            const div = document.createElement('div');
+            div.className = 'buenas-divider';
+            div.innerHTML = '<span>Buenas</span>';
+            container.appendChild(div);
+            addGroups(score - 15);
+          }
+        } else {
+          addGroups(score);
+        }
+      }
+
+      function renderTruco() {
+        const { config, scores, savedMatchId } = state.truco;
+        const names = config.mode === 'classic' ? ['Nosotros', 'Ellos'] : config.names;
+
+        document.getElementById('truco-target-display').textContent = config.limit;
+        document.getElementById('truco-confirm-toggle').checked = !!config.confirmAdd;
+
+        const maxScore = Math.max(scores[0], scores[1]);
+        document.getElementById('truco-buenas-status').textContent =
+          config.limit === 30 ? (maxScore >= 15 ? 'En Buenas' : 'En Malas') : `A ${config.limit}`;
+
+        [0, 1].forEach(i => {
+          document.getElementById(`truco-name-${i}`).textContent = names[i] || (i === 0 ? 'Nosotros' : 'Ellos');
+          document.getElementById(`truco-score-${i}`).textContent = scores[i];
+          const pct = Math.min(100, (scores[i] / config.limit) * 100);
+          document.getElementById(`truco-prog-${i}`).style.width = `${pct}%`;
+          renderPalitos(document.getElementById(`truco-palitos-${i}`), scores[i], config.limit);
+        });
+
+        const winnerIdx = scores[0] >= config.limit ? 0 : (scores[1] >= config.limit ? 1 : -1);
+        const banner = document.getElementById('truco-winner-banner');
+        const finishBtn = document.getElementById('truco-btn-finish');
+
+        if (winnerIdx !== -1) {
+          banner.textContent = `🏆 ¡Ganó ${names[winnerIdx]} (${scores[0]} - ${scores[1]})!`;
+          banner.classList.remove('hidden');
+          finishBtn.classList.toggle('hidden', !!savedMatchId);
+        } else {
+          banner.classList.add('hidden');
+          finishBtn.classList.add('hidden');
+        }
+      }
+
+      function modifyTrucoScore(teamIdx, delta) {
+        const { config, scores } = state.truco;
+        const next = scores[teamIdx] + delta;
+        if (next < 0 || next > config.limit) return;
+
+        if (delta > 0 && config.confirmAdd) {
+          const name = config.mode === 'classic' ? (teamIdx === 0 ? 'Nosotros' : 'Ellos') : config.names[teamIdx];
+          if (!confirm(`¿Sumar +1 a ${name}?`)) return;
+        }
+
+        state.truco.undoStack.push([...scores]);
+        if (state.truco.undoStack.length > 50) state.truco.undoStack.shift();
+        state.truco.scores[teamIdx] = next;
+        state.truco.savedMatchId = null;
+        saveState();
+        renderTruco();
+      }
+
+      function undoTruco() {
+        if (!state.truco.undoStack.length) {
+          showToast('No hay acciones para deshacer');
+          return;
+        }
+        state.truco.scores = state.truco.undoStack.pop();
+        saveState();
+        renderTruco();
+        showToast('Último punto deshecho');
+      }
+
+      function saveTrucoToHistory() {
+        const { config, scores } = state.truco;
+        const names = config.mode === 'classic' ? ['Nosotros', 'Ellos'] : config.names;
+        const winner = scores[0] >= scores[1] ? names[0] : names[1];
+        const id = Date.now().toString();
+        state.history.unshift({
+          id,
+          game: 'truco',
+          date: new Date().toLocaleString('es-AR'),
+          participants: names,
+          scores: [...scores],
+          winner,
+          limit: config.limit
+        });
+        state.truco.savedMatchId = id;
+        saveState();
+        renderTruco();
+        showToast('Partida guardada en el historial');
+      }
+
+      // ===== CHINCHÓN =====
+      function getChinchonTotals() {
+        const totals = state.chinchon.players.map(() => 0);
+        state.chinchon.rounds.forEach(r => {
+          r.values.forEach((v, i) => {
+            totals[i] = (totals[i] || 0) + Number(v || 0);
+          });
+        });
+        return totals;
+      }
+
+      function renderChinchon() {
+        const ch = state.chinchon;
+        document.getElementById('chinchon-setup').classList.toggle('hidden', ch.active);
+        document.getElementById('chinchon-game').classList.toggle('hidden', !ch.active);
+
+        if (!ch.active) {
+          document.getElementById('ch-cfg-limit').value = ch.config.limit;
+          document.getElementById('ch-cfg-bonus').value = ch.config.bonus;
+          document.getElementById('ch-cfg-reentry').checked = !!ch.config.reentry;
+
+          const chips = document.getElementById('ch-saved-chips');
+          chips.innerHTML = '';
+          state.players.forEach(name => {
+            const b = document.createElement('button');
+            b.className = 'chip';
+            b.textContent = `+ ${name}`;
+            b.onclick = () => addChinchonSetupPlayer(name);
+            chips.appendChild(b);
+          });
+
+          const list = document.getElementById('ch-setup-list');
+          list.innerHTML = '';
+          ch.players.forEach((p, idx) => {
+            const li = document.createElement('li');
+            li.innerHTML = `<span>${p.name}</span><button class="mini-btn del">Quitar</button>`;
+            li.querySelector('button').onclick = () => {
+              ch.players.splice(idx, 1);
+              saveState();
+              renderChinchon();
+            };
+            list.appendChild(li);
+          });
+          return;
+        }
+
+        document.getElementById('ch-active-limit').textContent = ch.config.limit;
+        document.getElementById('ch-active-bonus').textContent = ch.config.bonus;
+        document.getElementById('ch-round-count').textContent = ch.rounds.length;
+
+        const totals = getChinchonTotals();
+        const tbody = document.getElementById('ch-tbody');
+        tbody.innerHTML = '';
+
+        const alive = [];
+        ch.players.forEach((p, idx) => {
+          const total = totals[idx];
+          const isOut = total >= ch.config.limit;
+          if (!isOut) alive.push({ name: p.name, total });
+
+          const tr = document.createElement('tr');
+          if (isOut) tr.className = 'eliminated';
+          tr.innerHTML = `
+            <td><strong>${p.name}</strong></td>
+            <td><span class="badge ${isOut ? 'out' : 'ok'}">${isOut ? 'Eliminado' : 'En juego'}</span></td>
+            <td class="num">${total}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        const banner = document.getElementById('ch-winner-banner');
+        if (ch.players.length > 1 && alive.length === 1) {
+          banner.textContent = `🏆 ¡Ganador: ${alive[0].name} (${alive[0].total} pts)!`;
+          banner.classList.remove('hidden');
+        } else if (alive.length === 0 && ch.players.length > 0) {
+          banner.textContent = 'Todos los jugadores fueron eliminados.';
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        const rList = document.getElementById('ch-rounds-list');
+        rList.innerHTML = '';
+        ch.rounds.forEach((r, rIdx) => {
+          const div = document.createElement('div');
+          div.className = 'round-card';
+          const summary = ch.players.map((p, i) => `${p.name}: ${r.values[i]}`).join(' · ');
+          div.innerHTML = `<div><strong>Ronda ${rIdx + 1}</strong><div class="hint" style="margin:0">${summary}</div></div><span>✏️</span>`;
+          div.onclick = () => openChRoundModal(rIdx);
+          rList.appendChild(div);
+        });
+      }
+
+      function addChinchonSetupPlayer(name) {
+        const clean = name.trim();
+        if (!clean) return;
+        if (state.chinchon.players.some(p => p.name.toLowerCase() === clean.toLowerCase())) {
+          showToast('Ese jugador ya está en la lista');
+          return;
+        }
+        state.chinchon.players.push({ name: clean });
+        if (!state.players.some(p => p.toLowerCase() === clean.toLowerCase())) {
+          state.players.push(clean);
+        }
+        saveState();
+        renderChinchon();
+      }
+
+      function openChRoundModal(editIdx = null) {
+        state.chinchon.editingRoundIdx = editIdx;
+        document.getElementById('modal-ch-title').textContent =
+          editIdx === null ? `Nueva Ronda ${state.chinchon.rounds.length + 1}` : `Corregir Ronda ${editIdx + 1}`;
+
+        const container = document.getElementById('ch-round-inputs');
+        container.innerHTML = '';
+
+        const existing = editIdx !== null ? state.chinchon.rounds[editIdx] : null;
+        state.chinchon.players.forEach((p, idx) => {
+          const row = document.createElement('div');
+          row.className = 'round-input-row';
+          const val = existing ? existing.values[idx] : 0;
+          const isCh = existing && existing.chinchonIdx === idx;
+          row.innerHTML = `
+            <strong>${p.name}</strong>
+            <input type="number" class="ch-r-input" data-idx="${idx}" value="${val}">
+            <button type="button" class="ch-btn-flag ${isCh ? 'active' : ''}" data-idx="${idx}">Chinchón</button>
+          `;
+          const btn = row.querySelector('.ch-btn-flag');
+          btn.onclick = () => {
+            const wasActive = btn.classList.contains('active');
+            container.querySelectorAll('.ch-btn-flag').forEach(b => b.classList.remove('active'));
+            if (!wasActive) {
+              btn.classList.add('active');
+              row.querySelector('.ch-r-input').value = state.chinchon.config.bonus;
+            } else {
+              row.querySelector('.ch-r-input').value = 0;
+            }
+          };
+          container.appendChild(row);
+        });
+
+        document.getElementById('modal-ch-round').classList.remove('hidden');
+      }
+
+      function saveChRound() {
+        const inputs = Array.from(document.querySelectorAll('.ch-r-input'));
+        const values = inputs.map(inp => Number(inp.value) || 0);
+        const activeFlag = document.querySelector('.ch-btn-flag.active');
+        const chinchonIdx = activeFlag ? Number(activeFlag.dataset.idx) : null;
+
+        if (state.chinchon.editingRoundIdx === null) {
+          state.chinchon.rounds.push({ values, chinchonIdx });
+        } else {
+          state.chinchon.rounds[state.chinchon.editingRoundIdx] = { values, chinchonIdx };
+        }
+
+        document.getElementById('modal-ch-round').classList.add('hidden');
+        saveState();
+        renderChinchon();
+      }
+
+      function saveChinchonToHistory() {
+        const totals = getChinchonTotals();
+        const min = Math.min(...totals);
+        const winnerIdx = totals.indexOf(min);
+        state.history.unshift({
+          id: Date.now().toString(),
+          game: 'chinchon',
+          date: new Date().toLocaleString('es-AR'),
+          participants: state.chinchon.players.map(p => p.name),
+          scores: totals,
+          winner: state.chinchon.players[winnerIdx]?.name || 'N/A',
+          roundsCount: state.chinchon.rounds.length
+        });
+        saveState();
+      }
+
+      // ===== JUGADORES GUARDADOS =====
+      function renderGlobalPlayers() {
+        const list = document.getElementById('global-players-list');
+        list.innerHTML = '';
+        if (!state.players.length) {
+          list.innerHTML = '<li class="hint" style="justify-content:center">No hay jugadores guardados aún.</li>';
+          return;
+        }
+        state.players.forEach((name, idx) => {
+          const li = document.createElement('li');
+          li.innerHTML = `
+            <span>${name}</span>
+            <div class="item-actions">
+              <button class="mini-btn edit">Editar</button>
+              <button class="mini-btn del">Eliminar</button>
+            </div>
+          `;
+          li.querySelector('.edit').onclick = () => {
+            const next = prompt('Nuevo nombre:', name);
+            if (next && next.trim()) {
+              state.players[idx] = next.trim();
+              saveState();
+              renderGlobalPlayers();
+            }
+          };
+          li.querySelector('.del').onclick = () => {
+            if (confirm(`¿Eliminar a "${name}"?`)) {
+              state.players.splice(idx, 1);
+              saveState();
+              renderGlobalPlayers();
+            }
+          };
+          list.appendChild(li);
+        });
+      }
+
+      // ===== HISTORIAL =====
+      function renderHistory() {
+        const list = document.getElementById('history-list');
+        list.innerHTML = '';
+        const items = state.history.filter(h => currentHistoryFilter === 'all' || h.game === currentHistoryFilter);
+
+        if (!items.length) {
+          list.innerHTML = '<p class="hint" style="text-align:center;margin-top:20px">No hay partidas registradas.</p>';
+          return;
+        }
+
+        items.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'history-card';
+          const detail = item.participants.map((p, i) => `${p}: <strong>${item.scores[i]}</strong>`).join(' · ');
+          card.innerHTML = `
+            <div class="history-card-top">
+              <span class="history-game-tag ${item.game === 'truco' ? 'tag-truco' : 'tag-chinchon'}">${item.game}</span>
+              <span class="hint" style="margin:0">${item.date}</span>
+            </div>
+            <div>🏆 Ganador: <strong>${item.winner}</strong></div>
+            <div class="hint" style="margin:4px 0 8px">${detail}</div>
+            <button class="mini-btn del">Eliminar</button>
+          `;
+          card.querySelector('.del').onclick = () => {
+            if (confirm('¿Eliminar esta partida del historial?')) {
+              state.history = state.history.filter(h => h.id !== item.id);
+              saveState();
+              renderHistory();
+            }
+          };
+          list.appendChild(card);
+        });
+      }
+
+      // ===== EVENTOS =====
+      document.getElementById('btn-theme').onclick = toggleTheme;
+      document.getElementById('settings-toggle-theme').onclick = toggleTheme;
+      document.getElementById('btn-back').onclick = () => navigate('view-home');
+
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.onclick = () => navigate(btn.dataset.nav);
+      });
+
+      document.querySelectorAll('.btn-point').forEach(btn => {
+        btn.onclick = () => modifyTrucoScore(Number(btn.dataset.team), Number(btn.dataset.delta));
+      });
+      document.getElementById('truco-btn-undo').onclick = undoTruco;
+      document.getElementById('truco-btn-finish').onclick = saveTrucoToHistory;
+      document.getElementById('truco-confirm-toggle').onchange = (e) => {
+        state.truco.config.confirmAdd = e.target.checked;
+        saveState();
+      };
+      document.getElementById('truco-btn-reset').onclick = () => {
+        if (!confirm('¿Reiniciar la partida de Truco?')) return;
+        state.truco.scores = [0, 0];
+        state.truco.undoStack = [];
+        state.truco.savedMatchId = null;
+        saveState();
+        renderTruco();
+      };
+
+      const trucoModal = document.getElementById('modal-truco-config');
+      document.getElementById('truco-btn-config').onclick = () => {
+        document.getElementById('truco-cfg-limit').value = state.truco.config.limit;
+        document.getElementById('truco-cfg-mode').value = state.truco.config.mode;
+        document.getElementById('truco-cfg-name0').value = state.truco.config.names[0];
+        document.getElementById('truco-cfg-name1').value = state.truco.config.names[1];
+        document.getElementById('truco-custom-names').classList.toggle('hidden', state.truco.config.mode !== 'custom');
+
+        [0, 1].forEach(i => {
+          const sel = document.getElementById(`truco-pick-${i}`);
+          sel.innerHTML = '<option value="">+ Guardado</option>';
+          state.players.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p;
+            opt.textContent = p;
+            sel.appendChild(opt);
+          });
+          sel.onchange = () => {
+            if (sel.value) {
+              document.getElementById(`truco-cfg-name${i}`).value = sel.value;
+              sel.value = '';
+            }
+          };
+        });
+
+        trucoModal.classList.remove('hidden');
+      };
+      document.getElementById('truco-cfg-mode').onchange = (e) => {
+        document.getElementById('truco-custom-names').classList.toggle('hidden', e.target.value !== 'custom');
+      };
+      document.getElementById('truco-cfg-cancel').onclick = () => trucoModal.classList.add('hidden');
+      document.getElementById('truco-cfg-save').onclick = () => {
+        state.truco.config.limit = Number(document.getElementById('truco-cfg-limit').value);
+        state.truco.config.mode = document.getElementById('truco-cfg-mode').value;
+        state.truco.config.names = [
+          document.getElementById('truco-cfg-name0').value.trim() || 'Nosotros',
+          document.getElementById('truco-cfg-name1').value.trim() || 'Ellos'
+        ];
+        saveState();
+        trucoModal.classList.add('hidden');
+        renderTruco();
+      };
+
+      document.getElementById('ch-btn-add-player').onclick = () => {
+        const inp = document.getElementById('ch-add-name');
+        addChinchonSetupPlayer(inp.value);
+        inp.value = '';
+      };
+      document.getElementById('ch-btn-start').onclick = () => {
+        if (state.chinchon.players.length < 2) {
+          showToast('Agregá al menos 2 jugadores');
+          return;
+        }
+        state.chinchon.config.limit = Number(document.getElementById('ch-cfg-limit').value) || 100;
+        state.chinchon.config.bonus = Number(document.getElementById('ch-cfg-bonus').value);
+        state.chinchon.config.reentry = document.getElementById('ch-cfg-reentry').checked;
+        state.chinchon.active = true;
+        state.chinchon.rounds = [];
+        saveState();
+        renderChinchon();
+      };
+      document.getElementById('ch-btn-new-round').onclick = () => openChRoundModal(null);
+      document.getElementById('ch-round-cancel').onclick = () => document.getElementById('modal-ch-round').classList.add('hidden');
+      document.getElementById('ch-round-save').onclick = saveChRound;
+      document.getElementById('ch-btn-undo').onclick = () => {
+        if (!state.chinchon.rounds.length) {
+          showToast('No hay rondas para deshacer');
+          return;
+        }
+        state.chinchon.rounds.pop();
+        saveState();
+        renderChinchon();
+        showToast('Última ronda deshecha');
+      };
+      document.getElementById('ch-btn-reset').onclick = () => {
+        if (!confirm('¿Finalizar y volver a la configuración de Chinchón?')) return;
+        if (state.chinchon.rounds.length > 0 && confirm('¿Guardar esta partida en el historial antes de salir?')) {
+          saveChinchonToHistory();
+        }
+        state.chinchon.active = false;
+        state.chinchon.rounds = [];
+        saveState();
+        renderChinchon();
+      };
+
+      document.getElementById('global-player-add').onclick = () => {
+        const inp = document.getElementById('global-player-input');
+        const name = inp.value.trim();
+        if (!name) return;
+        if (!state.players.some(p => p.toLowerCase() === name.toLowerCase())) {
+          state.players.push(name);
+          saveState();
+          renderGlobalPlayers();
+          inp.value = '';
+        } else {
+          showToast('Ese jugador ya existe');
+        }
+      };
+
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentHistoryFilter = btn.dataset.filter;
+          renderHistory();
+        };
+      });
+
+      document.getElementById('btn-export-data').onclick = () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `backup-anotador-cartas-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup exportado');
+      };
+
+      document.getElementById('input-import-data').onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const imported = JSON.parse(reader.result);
+            if (!confirm('Esto sobrescribirá tus datos actuales. ¿Continuar?')) return;
+            state = { ...clone(defaultState), ...imported };
+            saveState();
+            applyTheme();
+            showToast('Copia de seguridad importada');
+          } catch {
+            alert('El archivo seleccionado no es un JSON válido.');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      };
+
+      document.getElementById('btn-wipe-all').onclick = () => {
+        if (confirm('¿Seguro que querés borrar TODOS los jugadores, partidas e historial?')) {
+          localStorage.removeItem(STORAGE_KEY);
+          state = clone(defaultState);
+          applyTheme();
+          navigate('view-home');
+          showToast('Datos borrados');
+        }
+      };
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      applyTheme();
+    })();
+  </script>
+</body>
+</html>

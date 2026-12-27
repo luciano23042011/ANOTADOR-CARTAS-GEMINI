@@ -1,0 +1,19 @@
+{
+  "name": "Anotador de Cartas AR",
+  "short_name": "Anotador AR",
+  "description": "Contador 3D de Truco Argentino y tabla de Chinchón completamente sin conexión.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
